@@ -1,34 +1,64 @@
 import streamlit as st
 from datetime import datetime
+import pandas as pd
 
-st.title("SmartStudy AI 📚")
+st.title("📚 SmartStudy AI - Advanced Planner")
 
-subjects = st.text_input("Enter subjects (comma separated)")
-exam_date = st.date_input("Select Exam Date")
-hours_per_day = st.number_input("Hours you can study per day", min_value=1, max_value=12)
+st.markdown("Personalized study plan with subject-wise exam dates and difficulty levels.")
 
-weak_subject = st.text_input("Which subject are you weakest in?")
+num_subjects = st.number_input("How many subjects?", min_value=1, max_value=10, step=1)
 
-if st.button("Generate Study Plan"):
+subjects_data = []
+
+for i in range(num_subjects):
+    st.subheader(f"Subject {i+1}")
+    
+    name = st.text_input(f"Subject Name {i+1}")
+    exam_date = st.date_input(f"Exam Date {i+1}", key=f"date{i}")
+    difficulty = st.slider(f"Difficulty (1-Easy to 5-Hard) {i+1}", 1, 5, 3)
+
+    subjects_data.append({
+        "name": name,
+        "exam_date": exam_date,
+        "difficulty": difficulty
+    })
+
+hours_per_day = st.number_input("Total Study Hours Per Day", min_value=1, max_value=15)
+
+if st.button("Generate Smart Study Plan"):
 
     today = datetime.today().date()
-    days_left = (exam_date - today).days
+    priorities = []
+    
+    for subject in subjects_data:
+        days_left = (subject["exam_date"] - today).days
+        
+        if days_left <= 0:
+            st.error(f"{subject['name']} exam date must be in future.")
+            st.stop()
+        
+        urgency = 1 / days_left
+        priority = subject["difficulty"] * urgency
+        
+        priorities.append(priority)
+    
+    total_priority = sum(priorities)
+    
+    st.subheader("📅 Daily Study Allocation")
+    
+    allocation_data = []
 
-    if days_left <= 0:
-        st.error("Exam date must be in the future!")
-    else:
-        st.success(f"Days left: {days_left}")
-
-        subject_list = subjects.split(",")
-
-        st.subheader("Your Daily Study Plan")
-
-        for subject in subject_list:
-            subject = subject.strip()
-
-            if subject.lower() == weak_subject.lower():
-                allocated_time = hours_per_day * 0.5
-            else:
-                allocated_time = (hours_per_day * 0.5) / (len(subject_list) - 1)
-
-            st.write(f"{subject} → {round(allocated_time,1)} hrs per day")
+    for i, subject in enumerate(subjects_data):
+        allocated_hours = (priorities[i] / total_priority) * hours_per_day
+        
+        st.write(f"✅ {subject['name']} → {round(allocated_hours,2)} hrs/day")
+        
+        allocation_data.append({
+            "Subject": subject["name"],
+            "Hours per Day": round(allocated_hours,2)
+        })
+    
+    df = pd.DataFrame(allocation_data)
+    
+    st.subheader("📊 Time Distribution Chart")
+    st.bar_chart(df.set_index("Subject"))
